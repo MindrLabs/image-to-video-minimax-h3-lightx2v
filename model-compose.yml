@@ -1,0 +1,196 @@
+controller:
+  adapter:
+    type: http-server
+    port: ${env.PORT | 8080}
+    base_path: /api
+  webui:
+    driver: gradio
+    port: ${env.SERVER_PORT | 8081}
+
+workflows:
+  - id: animate-bf16-with-lightx2v
+    title: MiniMax-H3 Turbo Image-to-Video (bf16)
+    description: Animate a photo into a short clip with native stereo audio in 8 steps using the lightx2v Turbo LoRA on MiniMax-H3.
+    job:
+      component: minimax-h3-lightx2v-bf16
+      action: animate
+      input: ${input}
+      output: ${output}
+
+    output: ${jobs.__job__.output}
+
+  - id: animate-int8-with-lightx2v
+    title: MiniMax-H3 Turbo Image-to-Video (int8)
+    description: Animate a photo into a short clip with native stereo audio in 8 steps using the lightx2v Turbo LoRA on MiniMax-H3.
+    job:
+      component: minimax-h3-lightx2v-int8
+      action: animate
+      input: ${input}
+      output: ${output}
+
+    output: ${jobs.__job__.output}
+
+  - id: animate-bf16
+    title: MiniMax-H3 Image-to-Video (bf16)
+    description: Animate a photo into a short clip with native stereo audio using MiniMax-H3 at 50 steps.
+    job:
+      component: minimax-h3-bf16
+      action: animate
+      input: ${input}
+      output: ${output}
+
+    output: ${jobs.__job__.output}
+
+  - id: animate-int8
+    title: MiniMax-H3 Image-to-Video (int8)
+    description: Animate a photo into a short clip with native stereo audio using MiniMax-H3 at 50 steps.
+    job:
+      component: minimax-h3-int8
+      action: animate
+      input: ${input}
+      output: ${output}
+
+    output: ${jobs.__job__.output}
+
+components:
+  - id: minimax-h3-lightx2v-bf16
+    type: model
+    task: image-to-video
+    driver: custom
+    family: minimax-h3
+    model:
+      provider: huggingface
+      repository: MiniMaxAI/MiniMax-H3
+      allow_patterns: [ "model_index.json", "modular_model_index.json", "scheduler/*", "audio_scheduler/*", "transformer/*", "text_encoder/*", "tokenizer/*", "processor/*", "vae/*", "audio_vae/*" ]
+    peft_adapter:
+      - type: lora
+        name: lightx2v
+        model:
+          provider: huggingface
+          repository: lightx2v/Minimax-h3-Turbo
+          filename: minimax_h3_fl2v_turbo_8step_v1.0_768p_bf16.safetensors
+    device: ${env.MINIMAX_DEVICE | cuda}
+    cpu_offload: ${env.CPU_OFFLOAD | true}
+    max_concurrent_count: 1
+    runtime:
+      type: virtualenv
+      driver: python
+      path: .venv/minimax-h3-lightx2v-bf16
+    actions:
+      - id: animate
+        image: ${input.image as image}
+        prompt: ${input.prompt}
+        seed: ${input.seed as integer}
+        width: ${input.width as integer | 1344}
+        height: ${input.height as integer | 768}
+        frame_rate: 24
+        peft_adapter:
+          - name: lightx2v
+            weight: 1.0
+        params:
+          num_frames: 124
+          inference_steps: 9
+          video_shift: 6
+          audio_shift: 3
+        output: ${result as video/mp4}
+
+  - id: minimax-h3-lightx2v-int8
+    type: model
+    task: image-to-video
+    driver: custom
+    family: minimax-h3
+    model:
+      provider: huggingface
+      repository: MiniMaxAI/MiniMax-H3
+      allow_patterns: [ "model_index.json", "modular_model_index.json", "scheduler/*", "audio_scheduler/*", "transformer/*", "text_encoder/*", "tokenizer/*", "processor/*", "vae/*", "audio_vae/*" ]
+    peft_adapter:
+      - type: lora
+        name: lightx2v
+        model:
+          provider: huggingface
+          repository: lightx2v/Minimax-h3-Turbo
+          filename: minimax_h3_fl2v_turbo_8step_v1.0_768p_bf16.safetensors
+    device: ${env.MINIMAX_DEVICE | cuda}
+    quantization: int8
+    cpu_offload: false
+    max_concurrent_count: 1
+    runtime:
+      type: virtualenv
+      driver: python
+      path: .venv/minimax-h3-lightx2v-int8
+    actions:
+      - id: animate
+        image: ${input.image as image}
+        prompt: ${input.prompt}
+        seed: ${input.seed as integer}
+        width: ${input.width as integer | 1344}
+        height: ${input.height as integer | 768}
+        frame_rate: 24
+        peft_adapter:
+          - name: lightx2v
+            weight: 1.0
+        params:
+          num_frames: 124
+          inference_steps: 9
+          video_shift: 6
+          audio_shift: 3
+        output: ${result as video/mp4}
+
+  - id: minimax-h3-bf16
+    type: model
+    task: image-to-video
+    driver: custom
+    family: minimax-h3
+    model:
+      provider: huggingface
+      repository: MiniMaxAI/MiniMax-H3
+      allow_patterns: [ "model_index.json", "modular_model_index.json", "scheduler/*", "audio_scheduler/*", "transformer/*", "text_encoder/*", "tokenizer/*", "processor/*", "vae/*", "audio_vae/*" ]
+    device: ${env.MINIMAX_DEVICE | cuda}
+    cpu_offload: ${env.CPU_OFFLOAD | true}
+    max_concurrent_count: 1
+    runtime:
+      type: virtualenv
+      driver: python
+      path: .venv/minimax-h3-bf16
+    actions:
+      - id: animate
+        image: ${input.image as image}
+        prompt: ${input.prompt}
+        seed: ${input.seed as integer}
+        width: ${input.width as integer | 1344}
+        height: ${input.height as integer | 768}
+        frame_rate: 24
+        params:
+          num_frames: 124
+          inference_steps: 50
+        output: ${result as video/mp4}
+
+  - id: minimax-h3-int8
+    type: model
+    task: image-to-video
+    driver: custom
+    family: minimax-h3
+    model:
+      provider: huggingface
+      repository: MiniMaxAI/MiniMax-H3
+      allow_patterns: [ "model_index.json", "modular_model_index.json", "scheduler/*", "audio_scheduler/*", "transformer/*", "text_encoder/*", "tokenizer/*", "processor/*", "vae/*", "audio_vae/*" ]
+    device: ${env.MINIMAX_DEVICE | cuda}
+    quantization: int8
+    cpu_offload: false
+    max_concurrent_count: 1
+    runtime:
+      type: virtualenv
+      driver: python
+      path: .venv/minimax-h3-int8
+    actions:
+      - id: animate
+        image: ${input.image as image}
+        prompt: ${input.prompt}
+        seed: ${input.seed as integer}
+        width: ${input.width as integer | 1344}
+        height: ${input.height as integer | 768}
+        frame_rate: 24
+        params:
+          num_frames: 124
+          inference_steps: 50
+        output: ${result as video/mp4}
